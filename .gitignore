@@ -1,0 +1,35 @@
+# Home network, OAuth token and the five device IDs
+/config.h
+/config.h.*
+/config.*.local.h
+.env
+.env.*
+
+# Arduino build products can contain credentials too
+/build/
+/out/
+*.bin
+*.elf
+*.map
+*.hex
+*.uf2
+*.ino.bootloader.*
+*.ino.partitions.*
+*.log
+
+# Editors and Python tools
+.theia/
+.vscode/
+.idea/
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+Thumbs.db
+*~
+
+# Duplicate of the printable files in enclosure/
+/enclosure/YandexLightHub-case.zip
+
+# Full-resolution camera originals. Selected photos live in docs/photos/.
+/imgs/

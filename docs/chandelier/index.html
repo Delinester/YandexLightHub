@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light Hub · Chandelier studies</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ee;color:#192e31;font:16px/1.45 system-ui,sans-serif}main{max-width:1600px;margin:auto;padding:clamp(14px,3vw,54px)}
+header,.tools,.meta,.actions,.title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #c8ceca;padding-bottom:20px}h1,h2,p{margin:0}h1{font:500 clamp(32px,3.1vw,52px)/1.1 Georgia,serif;letter-spacing:-.04em}h2{font:600 19px/1.3 system-ui,sans-serif;letter-spacing:-.03em}
+small,.status{font:600 11px/1.5 monospace;letter-spacing:.08em;text-transform:uppercase;color:#496664}small{display:block;margin-bottom:8px}
+button{font:inherit;cursor:pointer;background:#fffefa;border:1px solid #bcc9c5;color:inherit;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:550}
+button:hover,button[aria-pressed=true]{background:#1c4946;color:white}button:focus-visible{outline:3px solid #be6c23}
+#gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw;padding:25px 0 18px}
+article p{font-size:15px;color:#4c6160;max-width:48ch}span.no{color:#748c86;font:500 15px monospace;margin-right:10px}
+canvas{display:block;background:#122030;width:100%;height:auto;touch-action:none;user-select:none;cursor:pointer}
+.frame{margin:14px 0;border-radius:13px;padding:7px;background:#121b23;box-shadow:0 7px 12px #0d28231c}
+.title button{background:transparent;padding:3px 7px;font-size:12px;border-radius:6px}
+.title button:hover{background:#1c4946}#gallery.focus{grid-template-columns:minmax(240px,660px);justify-content:center}
+.meta{border-top:1px solid #c8ceca;padding:20px 0 5px}#log{background:#e4ebe6;padding:12px 16px;border-radius:10px;margin-bottom:18px}
+details{margin-top:15px}summary{cursor:pointer;font-weight:600}pre{font-size:clamp(10px,1.4vw,14px);overflow:auto}
+.muted{font-size:14px;color:#526765} .instructions{margin-top:20px}
+@media(max-width:1030px){#gallery{grid-template-columns:1fr;gap:28px;max-width:640px;margin:auto}main{max-width:720px}}
+</style>
+<main>
+<header><div><small>Light Hub &nbsp; / &nbsp; 320 × 240 LCD &nbsp; / &nbsp; Interactive preview</small>
+<h1>One room, three ways to control it</h1></div>
+<div class="tools"><button id="offline" aria-pressed="false">Disconnect A</button><button id="reset">Reset demo</button></div></header>
+<p class="instructions"><b>Tap a bulb</b> to switch it. <b>Hold for 550 ms</b> to adjust it. Try the same gestures with a mouse or touchscreen.</p>
+<section id="gallery">
+<article><div class="title"><h2><span class="no">01</span>Furnished room</h2><button>Enlarge</button></div>
+<div class="frame"><canvas width="320" height="240" aria-label="Furnished room preview"></canvas></div>
+<p>Tap <b>ALL</b> in the center for group settings. The top-right power button switches the chandelier. The doors, TV and couch orient the room.</p></article>
+<article><div class="title"><h2><span class="no">02</span>Floor plan</h2><button>Enlarge</button></div>
+<div class="frame"><canvas width="320" height="240" aria-label="Floor plan preview"></canvas></div>
+<p>Keep the three tabs. <b>Color</b> and <b>Modes</b> apply to the group from Room. Hold a bulb to open its own Color tab.</p></article>
+<article><div class="title"><h2><span class="no">03</span>Master controls</h2><button>Enlarge</button></div>
+<div class="frame"><canvas width="320" height="240" aria-label="Master controls preview"></canvas></div>
+<p>Use the side panel to switch all lights on or off, or drag the master dimmer. <b>Color</b> opens the group editor.</p></article>
+</section>
+<div id="log" role="status"></div>
+<div class="meta"><b>All previews share five simulated lights.</b><span class="status">Local only · no network requests</span></div>
+<p class="muted">The settings screen is functional in each design. Changes to color or brightness power on the selected lights. The back arrow on a room screen stands in for returning to the dashboard.</p>
+<details><summary>Fixture positions and example IDs</summary><pre id="mapping"></pre></details>
+</main>
+<script>
+'use strict';
+const ids={
+ A:'demo-A',
+ B:'demo-B',
+ C:'demo-C',
+ D:'demo-D',
+ E:'demo-E'};
+const positions={A:'Upper right',B:'TV side',C:'Upper left',D:'Lower left',E:'Lower right'};
+const letters=Object.keys(ids), byId=new Map(), get=k=>byId.get(ids[k]);
+const all=()=>letters.map(get).filter(b=>b?.online);
+const count=()=>all().filter(b=>b.on).length;
+const targets=k=>k==='ALL'?all():[get(k)].filter(b=>b?.online);
+const average=k=>{const t=targets(k);return Math.round(t.reduce((a,b)=>a+b.bright,0)/(t.length||1))};
+document.querySelector('#mapping').textContent=letters.map(k=>k+'  '+positions[k].padEnd(13)+ids[k]).join('\n');
+const say=s=>document.querySelector('#log').textContent=s;
+const pages=[...document.querySelectorAll('canvas')].map((canvas,i)=>({canvas,i,view:'room',target:'ALL',hit:[],hold:null,drag:null}));
+const buf=document.createElement('canvas');buf.width=960;buf.height=720;
+const g=buf.getContext('2d');g.scale(3,3);g.lineCap='round';g.lineJoin='round';
+const ink='#121c28',white='#f7fbff',gold='#ffbf59',muted='#afc0cf',teal='#126760';
+function box(x,y,w,h,c,r=0,stroke=null,l=1){g.beginPath();g.roundRect(x,y,w,h,r);if(c){g.fillStyle=c;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=l;g.stroke()}}
+function dot(x,y,r,c,s,l=1){g.beginPath();g.arc(x,y,r,0,7);if(c){g.fillStyle=c;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=l;g.stroke()}}
+function line(x,y,u,v,c,l=1){g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle=c;g.lineWidth=l;g.stroke()}
+function arc(x,y,r,a,b,c,l=1){g.beginPath();g.arc(x,y,r,a,b);g.strokeStyle=c;g.lineWidth=l;g.stroke()}
+function text(s,x,y,z,c=white,b=700,a='center'){g.fillStyle=c;g.font=b+' '+z+'px Arial, sans-serif';g.textBaseline='middle';g.textAlign=a;g.fillText(s,x,y+.5)}
+function glow(x,y,r,c,strength){let f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,c);f.addColorStop(1,c+'00');g.globalAlpha=strength;dot(x,y,r,f);g.globalAlpha=1}
+function power(x,y,c){arc(x,y,6,-1.02,4.17,c,1.9);line(x,y-8,x,y-1,c,1.9)}
+function back(x,y,c){line(x+2,y-6,x-4,y,c,2.3);line(x-4,y,x+2,y+6,c,2.3)}
+function region(p,x,y,w,h,run){p.hit.push({test:(u,v)=>u>=x&&u<x+w&&v>=y&&v<y+h,run})}
+function circle(p,x,y,r,run,key){p.hit.push({test:(u,v)=>Math.hypot(x-u,y-v)<=r,run,key,x,y})}
+function local(x,y,angle,paint){g.save();g.translate(x,y);g.rotate(angle);paint();g.restore()}
+function plant(x,y,scale){
+ g.save();g.translate(x,y);g.scale(scale,scale);dot(1,3,13,'#0b11186b');dot(0,0,11,'#b57246','#f0b781',1.4);dot(0,0,8,'#452d25');
+ for(let i=0;i<9;i++)local(0,0,i*2.4,()=>{const r=17-i*.85;g.fillStyle=['#235d4a','#468964','#70af75'][i%3];g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-5,-4,-5,-r+3,0,-r);g.bezierCurveTo(5,-r+3,6,-5,0,0);g.fill();line(0,-1,0,-r+3,'#b6dc8e88',.8)});
+ g.restore()
+}
+function door(x,y,r,a,style){
+ const blue=style===1, color=blue?'#82b1ca':style?'#906e52':'#dab58b';
+ local(x,y,a,()=>{
+  line(0,0,r,0,blue?'#0e2436':style?'#f0e8d8':'#433834',4);
+  g.setLineDash([2.5,2.5]);arc(0,0,r,.05,1.32,color,1);g.setLineDash([]);
+  local(0,0,1.32,()=>{box(0,-1.7,r,3.4,color,1);dot(r-5,2,1.7,blue?'#d4e7fc':'#ffcf79')})
+ })
+}
+function desk(){
+ // The couch ends at x=227.5. Leave a two-pixel gap to the solid oak desktop.
+ box(228,190,90,49,'#17151d77',4);
+ box(230,192,87,45,'#814628',2,'#e7b078',1);
+ box(231,192,85,42,'#be8150',1);
+ for(let y of [197,205,214,226,232])line(232,y,315,y,'#98542c66',.7);
+ line(231,193,315,193,'#efbc83',1.2);
+ // An inset desk mat, monitor on its stand, keyboard and mouse
+ box(245,198,56,32,'#344650',3,'#293944',1);
+ box(265,201,16,6,'#83919b',1);
+ box(271,201,4,10,'#bbc4ca',1);
+ box(252,203,42,10,'#162634',2,'#506370',1);
+ box(254,204,38,6,'#396f8f',1);
+ line(255,205,279,205,'#88d5dd',1);line(255,208,264,208,'#63abba',1);
+ box(253,217,32,10,'#d2d6cf',1.7);
+ for(let j=0;j<3;j++)for(let i=0;i<9;i++)box(255+3.2*i,218.5+2.5*j,2,1.6,'#62727a',.3);
+ box(289,217,6,9,'#e1e5da',3);line(292,218,292,220,'#718496');
+ local(238,217,-.12,()=>{box(-5,-7,10,14,'#efdaab',1);line(-3,-6,-3,6,'#a37340');line(-1,-4,3,-4,'#b1966e')});
+ dot(307,220,5,'#865232');dot(311,220,2,null,'#f9ecce',1.5);
+ dot(307,219,4.4,'#f2e7d2');dot(307,219,3,'#5e3a25');
+ plant(307,201,.52)
+}
+function furniture(i,w,y){
+ const blue=i===1,light=i===2,cx=w/2,sw=light?106:135,sy=211;
+ box(0,y,w,240-y,blue?'#102538':light?'#e7e1d2':'#473836');
+ if(!i){
+ for(let row=0;row<15;row++){
+ let yy=y+row*15;box(3,yy+1,w-6,14,['#53413a','#58443a','#503e39'][row%3]);
+ for(let k=-1;k<5;k++)line(21*(row%4)+k*84,yy,21*(row%4)+k*84,yy+14,'#342a29',.7)}
+ let shade=g.createRadialGradient(cx,140,55,cx,140,178);shade.addColorStop(0,'#10151b00');shade.addColorStop(1,'#100e1699');box(0,y,w,240-y,shade);
+ box(62,66,196,139,'#15252be0',14,'#91836e',1.3);box(67,71,186,129,'#24353c',10,'#817763',.7);
+ for(let x=77;x<=245;x+=11)for(let yy=79;yy<195;yy+=11)line(x,yy,x+3,yy+3,'#92b4b11c',1)
+ }else if(blue){
+ for(let x=0;x<w;x+=12)line(x,y,x,240,'#1c394e',.55);
+ for(let yy=y;yy<240;yy+=12)line(0,yy,w,yy,'#1c394e',.55)
+ }else{box(21,61,w-42,143,'#d7cdb8',33);box(26,66,w-52,133,null,29,'#eee5cf',1.5)}
+ const wall=blue?'#6e9db7':light?'#ab9e84':'#a48a6b';
+ box(3,y+3,w-6,234-y,null,2,wall,3);
+ door(light?12:23,y+3,light?34:46,0,i);door(w-3,y+(light?27:21),light?37:48,Math.PI/2,i);
+ // TV with low walnut console
+ const tw=light?68:89;
+ local(cx,y+5,0,()=>{
+ box(-tw/2,2,tw,16,'#0a142257',3);
+ box(-tw/2,0,tw,15,blue?'#254256':light?'#b88755':'#a16d49',2,blue?'#82b1ca':'#d3a474');
+ box(-tw*.4,-1,tw*.8,13,'#08141e',2,'#7493a3',1);
+ line(-tw*.36,1,-tw*.19,1,'#567786',1);
+ text('TV',0,6,10,'#deeef4');dot(tw*.34,9,1,'#7fe7c5')
+ });
+ // Three-seat couch with arms, backrest and two throw pillows
+ const base=blue?'#183448':light?'#196a61':'#265b60',top=blue?'#2a5068':light?'#478e80':'#438388',edge=blue?'#8ab7cb':'#77afac';
+ local(cx,sy,0,()=>{
+ box(-sw/2-1,-3,sw+2,29,'#0c151948',6);box(-sw/2,0,sw,28,base,6,edge);
+ const cw=(sw-18)/3;
+ for(let k=0;k<3;k++)box(-sw/2+10+k*cw,1,cw-2,19,top,3,edge,.65);
+ box(-sw/2+3,19,sw-6,8,base,4,edge,.9);
+ for(let side of [-1,1]){
+ box(side*(sw/2-5)-4,2,8,22,top,3,edge,.9);
+ local(side*(sw/2-20),11,-side*.28,()=>{box(-6,-5,12,11,blue?'#537992':side>0?'#e3af57':'#d1c5a1',2.5,blue?'#adcfde':'#ede2bc',.6)})}
+ });
+ if(!blue){plant(light?23:32,208,light?.83:1.2);
+ if(!light){plant(292,139,.86);desk()}}
+ else {
+  dot(68,217,12,'#172e47',edge);
+  for(let a=0;a<6;a++)local(68,217,a*Math.PI/3,()=>{arc(-3,-6,6,-1.1,1.1,edge,.9);arc(3,-6,6,2.04,4.24,edge,.9)});
+  dot(251,217,12,'#172e47',edge);box(245,211,8,11,null,1,edge);dot(256,219,3,null,edge)
+ }
+}
+function switchGroup(on){all().forEach(b=>b.on=on);say('Chandelier switched '+(on?'on':'off')+'.');render()}
+function openView(p,k,view='color'){p.target=k;p.view=view;say((k==='ALL'?'All connected bulbs':'Bulb '+k)+' selected. Opening the editor keeps power unchanged.');render()}
+function goRoom(p){p.view='room';p.target='ALL';render()}
+function toggle(k){
+ const b=get(k);if(!b?.online){say('Bulb '+k+' is unavailable. Its position stays fixed.');return}
+ b.on=!b.on;say('Bulb '+k+' switched '+(b.on?'on':'off')+'. '+count()+' of 5 on.');render()
+}
+function ring(p,x,y,r,background=false){
+ const i=p.i,blue=i===1,light=i===2,metal=blue?'#76acc2':light?'#917548':'#b7935e';
+ const pts=Object.fromEntries(['B','A','E','D','C'].map((k,j)=>[k,[x+r*Math.sin(j*2*Math.PI/5),y-r*Math.cos(j*2*Math.PI/5)]]));
+ if(!blue&&!light){dot(x,y+3,r+3,'#00000045');dot(x,y,r+2,null,'#5c4b32',5);dot(x,y,r+1,null,'#d9b470',2)}
+ if(blue){g.setLineDash([3,3]);dot(x,y,r,null,'#628eaa',1.6);g.setLineDash([])}
+ for(let [k,[u,v]] of Object.entries(pts)){
+  line(x,y,u,v,blue?'#467995':light?'#3c534e':'#403225',blue?2:6);
+  if(!blue)line(x,y-1,u,v-1,metal,2);
+  const b=get(k);
+  if(!background&&b?.online&&b.on)glow(u,v,blue?34:43,b.color,.25+.55*b.bright/100)
+ }
+ if(!background)for(let [k,[u,v]] of Object.entries(pts)){
+  const b=get(k),on=b?.online&&b.on,c=on?b.color:'#40505f',rad=blue?20:19;
+  if(!blue)dot(u,v+2,rad+2,'#09141f55');
+  dot(u,v,rad+1,blue?'#0d1d2e':'#25323b',!b?.online?'#ff6868':on?c:light?'#71817c':'#93a6b7',1.5);
+  if(on){
+   let f=g.createRadialGradient(u-3,v-5,1,u,v,rad);
+   f.addColorStop(0,'#ffffff');f.addColorStop(.7,c);f.addColorStop(1,c);
+   dot(u,v,rad-2,blue?c:f);
+   dot(u,v,rad-2,'#ffffff40');arc(u,v,rad+1.4,-Math.PI/2,-Math.PI/2+6.28*b.bright/100,'#ffffff',2);
+   if(!blue)arc(u,v,rad-5,3.73,4.5,'#ffffffa0',1.8)
+  }else dot(u,v,rad-2,'#233241','#526679',1);
+  text(k,u,v,20,on?'#10202b':'#d2e1ed',750);
+  if(!b?.online){dot(u+14,v-14,7,'#be3838');text('!',u+14,v-14,12)}
+  circle(p,u,v,25,()=>toggle(k),k)
+ }
+ if(i<2){
+  dot(x,y,20,ink,metal,2);dot(x,y,17,null,blue?'#40607a':'#65543f',1);
+  text('ALL',x,y,12,blue?'#c2edff':gold);
+  circle(p,x,y,24,()=>openView(p,'ALL'))
+ }else{dot(x,y,10,'#263e39','#d1ad64',2);dot(x,y,4,'#bc9759')}
+}
+function tabs(p){
+ box(0,0,320,34,'#132133');back(17,17,white);
+ const home=p.view==='room';
+ region(p,0,0,35,34,()=>home?say('This arrow would return to the climate dashboard.'):goRoom(p));
+ ['Room','Color','Modes'].forEach((name,i)=>{
+  const selected=p.view===name.toLowerCase(),x=36+80*i;
+  text(name,x+40,17,15,selected?white:muted);if(selected)box(x+10,31,60,3,gold,1);
+  region(p,x,0,80,34,()=>i?openView(p,p.target,name.toLowerCase()):goRoom(p))
+ });
+ dot(298,17,8,null,'#5dd199',1.3);dot(298,17,4.5,'#5dd199');
+ region(p,276,0,44,34,()=>say('Demo refreshed. '+all().length+' of 5 bulbs online.'))
+}
+function room(p){
+ const i=p.i,n=count();
+ if(i===1){
+  furniture(i,320,34);ring(p,160,140,57);tabs(p);
+  box(16,121,60,57,'#19364c',10,'#4f829e');power(46,139,'#8ad9ff');
+  text(n?'All off':'All on',46,162,13);region(p,9,115,74,68,()=>switchGroup(!n));
+  text(n+' / 5',272,142,17,white);text('ON',272,159,11,'#94bace');
+  return
+ }
+ const w=i?214:320;
+ furniture(i,w,34);
+ ring(p,w/2,139,i?61:57);
+ box(0,0,w,34,i?'#f9f6ed':ink);
+ back(17,17,i?ink:white);text(i?'Room':'Living room',36,17,15,i?ink:white,700,'left');
+ text(n+' / 5 on',i?161:182,17,13,i?teal:'#bdd2dd',600);
+ region(p,0,0,34,34,()=>say('This arrow would return to the climate dashboard.'));
+ if(!i){
+  box(221,3,95,28,'#354550',9);power(238,17,gold);text(n?'All off':'All on',278,17,14);
+  region(p,218,0,102,34,()=>switchGroup(!n));return
+ }
+ box(214,0,106,240,'#153736');
+ text('All lights',267,19,16,'#e9f5ed');
+ for(let j=0;j<2;j++){
+  let y=36+j*45;
+  box(222,y,90,39,j?'#345653':'#bde7ca',9);
+  power(241,y+19,j?white:ink);text(j?'Off':'On',277,y+19,16,j?white:ink);
+  region(p,216,y,104,41,()=>switchGroup(!j));
+ }
+ const a=average('ALL');
+ text(a+'%',278,141,16,white);sun(239,141,7,gold);
+ dimmer(p,229,166,76,'ALL',gold);
+ box(222,192,90,39,'#345653',9);
+ for(let j=0;j<3;j++)dot(235+j*5,211,4,['#f5a389','#f4d982','#78ccea'][j]);
+ text('Color',279,211,14,white);region(p,216,188,104,52,()=>openView(p,'ALL'))
+}
+function sun(x,y,r,c){dot(x,y,r*.57,c);for(let j=0;j<8;j++){let a=j*Math.PI/4;line(x+.9*r*Math.cos(a),y+.9*r*Math.sin(a),x+1.22*r*Math.cos(a),y+1.22*r*Math.sin(a),c,1.3)}}
+function change(k,prop,v){
+ let t=targets(k);if(!t.length){say('No connected bulb at this position.');return}
+ t.forEach(b=>{b[prop]=v;b.on=true});say((k==='ALL'?'All connected bulbs':'Bulb '+k)+' · '+(prop==='bright'?'Brightness '+v+'%':'Light color updated'));render()
+}
+function slide(p,x,y,w,h,act){p.hit.push({test:(u,v)=>u>=x-10&&u<=x+w+10&&v>=y-h/2&&v<=y+h/2,slide:u=>act(Math.min(1,Math.max(0,(u-x)/w)))})}
+function dimmer(p,x,y,w,k,c){
+ const a=average(k),pos=x+w*a/100;
+ box(x,y-4,w,8,'#61737d',4);box(x,y-4,pos-x,8,c,4);dot(pos,y,9,'white',ink,1);
+ slide(p,x,y,w,38,f=>change(k,'bright',Math.max(1,Math.round(100*f))))
+}
+const palette=['#ff4b57','#ff9544','#ffe344','#7fef5f','#52eac6','#4dd7ff','#5786ff','#a57aff','#fa65c9','#ff4b57'];
+function colorAt(f){let i=Math.min(8,Math.floor(9*f)),q=9*f-i;return '#'+[1,3,5].map(offset=>Math.round(parseInt(palette[i].slice(offset,offset+2),16)*(1-q)+parseInt(palette[i+1].slice(offset,offset+2),16)*q).toString(16).padStart(2,'0')).join('')}
+function editor(p){
+ const k=p.target,group=k==='ALL',t=targets(k),label=group?'All bulbs':'Bulb '+k;
+ box(0,0,320,240,'#101824');
+ if(p.i===1)tabs(p);else{
+  back(16,18,gold);text('Room',34,18,15,gold,700,'left');region(p,0,0,100,36,()=>goRoom(p));
+  ['Color','Modes'].forEach((name,j)=>{
+   let x=109+j*102,selected=p.view===name.toLowerCase();
+   text(name,x+51,18,16,selected?white:muted);if(selected)box(x+14,32,74,3,gold,1);
+   region(p,x,0,102,36,()=>openView(p,k,name.toLowerCase()))
+  })
+ }
+ box(8,42,304,42,'#253547',9);
+ if(!t.length){text(label+' offline',160,63,17,'#ff8e8e');text('Reconnect to adjust',160,148,16,muted);return}
+ dot(29,63,10,group?gold:t[0].color);text(label,48,63,17,white,700,'left');
+ [true,false].forEach((on,j)=>{
+   const x=163+j*73,a=t.every(b=>b.on===on);box(x,46,70,34,a?'#88e6bd':'#384759',7);
+   text(on?'On':'Off',x+35,63,15,a?ink:white);
+   region(p,x,43,71,40,()=>{t.forEach(b=>b.on=on);say(label+' switched '+(on?'on':'off')+'.');render()})
+ });
+ if(p.view==='modes'){
+  ['Reading','Candle','Movie','Ocean','Relax','Neon'].forEach((s,j)=>{
+   let x=8+j%3*103,y=93+Math.floor(j/3)*71,c=['#fff5df','#ff9e56','#8d8def','#40b2ff','#51ddbf','#ce75ff'][j];
+   box(x,y,98,64,'#26374b',9);box(x+10,y+9,78,6,c,3);text(s,x+49,y+38,15);
+   region(p,x,y,98,64,()=>{change(k,'color',c);say(label+' · '+s+' scene preview')})
+  });return
+ }
+ sun(23,112,10,gold);dimmer(p,48,112,195,k,gold);text(average(k)+'%',282,112,16);
+ let f=g.createLinearGradient(12,0,308,0);
+ palette.forEach((c,j)=>f.addColorStop(j/9,c));box(12,144,296,30,f,8);
+ const chosen=t[0].color;
+ if(t.every(b=>b.color===chosen)){
+   let best=Infinity,pos=0;
+   for(let i=0;i<=296;i++){let c=colorAt(i/296),d=[1,3,5].reduce((sum,k)=>sum+Math.abs(parseInt(c.slice(k,k+2),16)-parseInt(chosen.slice(k,k+2),16)),0);if(d<best){best=d;pos=i}}
+   if(best<20){dot(12+pos,159,10,null,ink,4);dot(12+pos,159,10,null,white,2)}
+ }
+ slide(p,12,159,296,46,q=>change(k,'color',colorAt(q)));
+ ['Warm','Soft','White','Day','Cold'].forEach((s,j)=>{
+  let c=['#ffba6b','#ffdb9f','#fff4d6','#e8f6ff','#b5d8ff'][j],x=8+61.5*j;
+  box(x,189,57,43,c,7);text(s,x+28.5,211,13,ink);region(p,x,187,58,48,()=>change(k,'color',c))
+ })
+}
+function draw(p){
+ p.hit=[];g.clearRect(0,0,320,240);
+ if(p.view==='room')room(p);else editor(p);
+ if(p.hold){
+  let {x,y,start}=p.hold;
+  arc(x,y,24,-Math.PI/2,-Math.PI/2+Math.min(1,(performance.now()-start)/550)*Math.PI*2,white,3)
+ }
+ const ctx=p.canvas.getContext('2d',{willReadFrequently:true});
+ ctx.imageSmoothingQuality='high';ctx.drawImage(buf,0,0,320,240);
+ const img=ctx.getImageData(0,0,320,240),d=img.data;
+ for(let i=0;i<d.length;i+=4){d[i]=(d[i]&248)|(d[i]>>5);d[i+1]=(d[i+1]&252)|(d[i+1]>>6);d[i+2]=(d[i+2]&248)|(d[i+2]>>5)}
+ ctx.putImageData(img,0,0)
+}
+function render(){pages.forEach(draw)}
+function cancel(p){p.drag=null;p.hold=null;p.pressed=null;p.pointer=null}
+function reset(){
+ byId.clear();
+ for(let [k,on,color,bright] of [['E',true,'#ff9270',65],['C',false,'#bce8ff',40],['B',true,'#86d9ff',85],['A',true,'#ffce71',92],['D',false,'#ffe1a1',45]])
+   byId.set(ids[k],{on,color,bright,online:true});
+ pages.forEach(p=>{cancel(p);p.view='room';p.target='ALL'});
+ offline.textContent='Disconnect A';offline.setAttribute('aria-pressed','false');
+ say('Three lights are on. Try tapping C or holding B.');render()
+}
+const offline=document.querySelector('#offline');
+offline.onclick=()=>{
+ let b=get('A');b.online=!b.online;
+ offline.textContent=b.online?'Disconnect A':'Reconnect A';offline.setAttribute('aria-pressed',String(!b.online));
+ say('Bulb A is '+(b.online?'connected.':'offline. The other four positions stay fixed.'));render()
+};
+document.querySelector('#reset').onclick=reset;
+pages.forEach(p=>{
+ const el=p.canvas;
+ const point=e=>{let b=el.getBoundingClientRect();return [(e.clientX-b.left)*320/b.width,(e.clientY-b.top)*240/b.height]};
+ el.oncontextmenu=e=>e.preventDefault();
+ el.onpointerdown=e=>{
+  if(p.pointer!=null||e.button!==0)return;
+  let [u,v]=point(e),h=p.hit.find(h=>h.test(u,v));if(!h)return;
+  e.preventDefault();el.setPointerCapture(e.pointerId);p.pointer=e.pointerId;
+  if(h.slide){p.drag=h.slide;p.drag(u);return}
+  p.pressed=h;
+  if(!h.key||!get(h.key)?.online)return;
+  const hold=p.hold={...h,start:performance.now()};
+  function advance(){
+   if(p.hold!==hold)return;
+   if(performance.now()-hold.start>=550){
+    p.hold=null;p.pressed=null;
+    if(get(h.key)?.online)openView(p,h.key);else draw(p);
+   }else{draw(p);requestAnimationFrame(advance)}
+  }
+  requestAnimationFrame(advance)
+ };
+ el.onpointermove=e=>{
+  if(p.pointer!==e.pointerId)return;
+  let [u,v]=point(e);
+  if(p.drag){p.drag(u);return}
+  if(p.pressed&&!p.pressed.test(u,v)){p.hold=null;p.pressed=null;draw(p)}
+ };
+ el.onpointerup=e=>{
+  if(p.pointer!==e.pointerId)return;
+  const h=p.pressed,long=p.hold&&performance.now()-p.hold.start>=550;
+  cancel(p);
+  if(h&&h.test(...point(e))){if(long)openView(p,h.key);else h.run()}
+  draw(p)
+ };
+ el.onpointercancel=el.onlostpointercapture=e=>{if(e.pointerId===p.pointer){cancel(p);draw(p)}};
+ const article=el.closest('article'),btn=article.querySelector('button');
+ btn.onclick=()=>{
+  const big=document.querySelector('#gallery').classList.toggle('focus');
+  document.querySelectorAll('article').forEach(a=>a.hidden=big&&a!==article);
+  btn.textContent=big?'Compare all':'Enlarge';
+  if(big)article.scrollIntoView({block:'nearest'})
+ }
+});
+reset();
+</script>
+</html>

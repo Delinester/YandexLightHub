@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 824" width="1200" height="824">
+<title>Yandex Light Hub · ESP32-WROOM wiring</title>
+<desc>Signal map for the parallel TFT, HC-SR04 with 5 V echo divider, DHT11, locator LED and active-high switched display supply. Labels identify signals, not physical pin positions.</desc>
+<style>
+ text{font:17px "DejaVu Sans",sans-serif;fill:#142f44}
+ .title{font-size:25px;font-weight:bold}.sub{font-size:15px;fill:#435a70}.head{font-weight:bold}
+ .part{fill:white;stroke:#365972;stroke-width:2;rx:10}
+ path,line,polyline{fill:none;stroke:#16708b;stroke-width:2.5;stroke-linejoin:round}
+ .rail{stroke:#bf4030}.zero{stroke:#24384c}.supply{fill:#b93729;font-weight:bold}
+ .wire{fill:#16708b}.r{fill:white;stroke:#24384c;stroke-width:2}
+ .field{fill:#e4eef1;rx:12}
+</style>
+<rect width="1200" height="824" fill="#f7fafb"/>
+<text x="30" y="42" class="title">Yandex Light Hub</text>
+<text x="1170" y="42" text-anchor="end" class="sub">ESP32-WROOM  /  ILI9341  /  8-bit  /  GPIO ≠ pin number</text>
+<rect x="30" y="72" width="154" height="208" class="part"/>
+<text x="48" y="105" class="head">HC-SR04</text>
+<g text-anchor="end"><text x="166" y="141">VCC</text><text x="166" y="178">TRIG</text><text x="166" y="215">ECHO</text><text x="166" y="256">GND</text></g>
+<path d="M184 135H216" class="rail"/><text x="224" y="141" class="supply">5V</text>
+<path d="M184 172H448M184 209H448M348 209V268"/>
+<rect x="233" y="201" width="52" height="16" class="r"/><text x="259" y="239" text-anchor="middle">1 kΩ</text>
+<circle cx="348" cy="209" r="5" class="wire"/>
+<rect x="340" y="229" width="16" height="31" class="r"/><text x="368" y="250">2 kΩ</text>
+<path d="M184 250H205V268M205 268H348M300 268V280M284 280H316M290 286H310M296 292H304" class="zero"/>
+<rect x="30" y="315" width="154" height="162" class="part"/>
+<text x="48" y="347" class="head">DHT11</text>
+<g text-anchor="end"><text x="166" y="380">VCC</text><text x="166" y="419">DATA</text><text x="166" y="457">GND</text></g>
+<path d="M184 374H448" class="rail"/><path d="M184 413H448"/><path d="M184 451H448" class="zero"/>
+<text x="30" y="515" class="head">LED · Ø5 mm</text>
+<path d="M448 550H129"/><rect x="264" y="542" width="58" height="16" class="r"/><text x="293" y="530" text-anchor="middle">330 Ω</text>
+<path d="M129 550H65" class="zero"/><polygon points="153,535 153,565 129,550" fill="#1976ab"/>
+<path d="M129 534V566M65 550V573M49 573H81M55 579H75M61 585H69" class="zero"/>
+<text x="160" y="577">+</text><text x="107" y="577">−</text>
+<rect x="448" y="72" width="238" height="526" class="part"/>
+<text x="567" y="105" class="head" text-anchor="middle">ESP32 DevKit</text>
+<text x="466" y="178">GPIO27</text><text x="466" y="215">GPIO34</text>
+<text x="466" y="380" class="supply">3V3</text><text x="466" y="419">GPIO14</text><text x="466" y="457">GND</text>
+<text x="466" y="556">GPIO15</text>
+<text x="466" y="299" class="supply">VIN</text><path d="M448 293H416" class="rail"/><text x="407" y="299" text-anchor="end" class="supply">5V</text>
+<rect x="897" y="72" width="273" height="526" class="part"/>
+<text x="915" y="105" class="head">ILI9341 · 2.4″</text><text x="1150" y="105" text-anchor="end" class="sub">UNO</text>
+<!-- LCD data and control signals in shield header order. -->
+<g transform="translate(0 133)"><text x="668" text-anchor="end">GPIO26</text><path d="M686 -6H897"/><text x="915">LCD_D0</text><text x="1150" text-anchor="end">D8</text></g>
+<g transform="translate(0 160)"><text x="668" text-anchor="end">GPIO25</text><path d="M686 -6H897"/><text x="915">LCD_D1</text><text x="1150" text-anchor="end">D9</text></g>
+<g transform="translate(0 187)"><text x="668" text-anchor="end">GPIO19</text><path d="M686 -6H897"/><text x="915">LCD_D2</text><text x="1150" text-anchor="end">D2</text></g>
+<g transform="translate(0 214)"><text x="668" text-anchor="end">GPIO18</text><path d="M686 -6H897"/><text x="915">LCD_D3</text><text x="1150" text-anchor="end">D3</text></g>
+<g transform="translate(0 241)"><text x="668" text-anchor="end">GPIO5</text><path d="M686 -6H897"/><text x="915">LCD_D4</text><text x="1150" text-anchor="end">D4</text></g>
+<g transform="translate(0 268)"><text x="668" text-anchor="end">GPIO21</text><path d="M686 -6H897"/><text x="915">LCD_D5</text><text x="1150" text-anchor="end">D5</text></g>
+<g transform="translate(0 295)"><text x="668" text-anchor="end">GPIO22</text><path d="M686 -6H897"/><text x="915">LCD_D6</text><text x="1150" text-anchor="end">D6</text></g>
+<g transform="translate(0 322)"><text x="668" text-anchor="end">GPIO23</text><path d="M686 -6H897"/><text x="915">LCD_D7</text><text x="1150" text-anchor="end">D7</text></g>
+<g transform="translate(0 362)"><text x="668" text-anchor="end">GPIO2</text><path d="M686 -6H897"/><text x="915">LCD_RD</text><text x="1150" text-anchor="end">A0</text></g>
+<g transform="translate(0 389)"><text x="668" text-anchor="end">GPIO33</text><path d="M686 -6H897"/><text x="915">LCD_WR</text><text x="1150" text-anchor="end">A1</text></g>
+<g transform="translate(0 416)"><text x="668" text-anchor="end">GPIO32</text><path d="M686 -6H897"/><text x="915">LCD_RS / DC</text><text x="1150" text-anchor="end">A2</text></g>
+<g transform="translate(0 443)"><text x="668" text-anchor="end">GPIO4</text><path d="M686 -6H897"/><text x="915">LCD_CS</text><text x="1150" text-anchor="end">A3</text></g>
+<g transform="translate(0 470)"><text x="668" text-anchor="end">GPIO13</text><path d="M686 -6H897"/><text x="915">LCD_RST</text><text x="1150" text-anchor="end">A4</text></g>
+<text x="668" y="518" text-anchor="end">GND</text><path d="M686 512H897" class="zero"/><text x="915" y="518">GND</text>
+<text x="915" y="547" class="sub">3V3   ×   NC</text>
+<text x="915" y="576" class="supply">5V</text>
+<text x="668" y="576" text-anchor="end">GPIO16</text>
+<rect x="30" y="620" width="1140" height="176" class="field"/>
+<text x="53" y="659" class="head">TFT · 5V</text>
+<text x="53" y="692">GPIO16</text><text x="53" y="719" class="sub">HIGH → ON</text>
+<path d="M686 570H724V606H151V704H317"/>
+<rect x="194" y="696" width="48" height="16" class="r"/><text x="218" y="683" text-anchor="middle">1 kΩ</text>
+<rect x="317" y="662" width="162" height="84" class="part"/>
+<text x="398" y="649" class="head" text-anchor="middle">Q2 · BC547C</text>
+<text x="329" y="710">B</text><text x="450" y="710">C</text><text x="392" y="736">E</text>
+<text x="398" y="704" class="sub" text-anchor="middle">NPN</text>
+<circle cx="270" cy="704" r="5" class="wire"/><path d="M270 704V762H398V746M398 762H470" class="zero"/>
+<text x="480" y="769">GND</text>
+<rect x="262" y="722" width="16" height="27" class="r"/><text x="246" y="741" text-anchor="end">10 kΩ</text>
+<path d="M479 704H780M672 704V644"/>
+<rect x="545" y="696" width="63" height="16" class="r"/><text x="576" y="682" text-anchor="middle">500 Ω</text>
+<text x="576" y="738" text-anchor="middle" class="sub">1 kΩ ∥ 1 kΩ</text>
+<circle cx="672" cy="704" r="5" class="wire"/>
+<rect x="664" y="658" width="16" height="32" class="r"/><text x="693" y="680">10 kΩ</text>
+<rect x="780" y="662" width="162" height="84" class="part"/>
+<text x="861" y="773" class="head" text-anchor="middle">Q1 · S9012</text>
+<text x="792" y="710">B</text><text x="914" y="710">C</text><text x="855" y="688">E</text>
+<text x="861" y="725" class="sub" text-anchor="middle">PNP</text>
+<path d="M672 644H861V662M942 704H1090V570H970" class="rail"/>
+<text x="652" y="650" class="supply" text-anchor="end">5V</text>
+</svg>
